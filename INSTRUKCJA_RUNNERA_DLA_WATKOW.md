@@ -32,7 +32,7 @@ Job z tym ustawieniem zostanie wykonany na Home Assistant, a nie na standardowej
 
 Używaj tego runnera tylko wtedy, gdy zadanie rzeczywiście wymaga zasobów lub sieci lokalnej Home Assistant, np. dostępu do urządzenia RTK w LAN i wykonania OTA.
 
-Zwykłą kompilację, testy jednostkowe, lint i analizę kodu wykonuj na runnerze GitHub:
+Zwykłą kompilację, testy jednostkowe, lint i analizę kodu wykonuj na runnerze GitHub-hosted:
 
 ```yaml
 runs-on: ubuntu-latest
@@ -49,20 +49,43 @@ Job zależny od kompilacji powinien mieć `needs: build`.
 - **Nie uruchamiaj OTA automatycznie po każdym pushu.**
 - Domyślnie workflow ma tylko kompilować firmware.
 - W repozytorium `Krisgk86/RTK` wdrożenie OTA jest dostępne wyłącznie przy ręcznym uruchomieniu workflow i świadomym ustawieniu wejścia `deploy_ota: true`.
-- Przed OTA potwierdź, że adres docelowy wskazuje właściwe urządzenie RTK i że właściciel projektu zezwolił na wgranie.
+- Przed OTA potwierdź, że urządzenie jest online przez MQTT i że odpowiada jego panel WWW.
 - Nie wykonuj OTA na podstawie samego faktu, że kompilacja zakończyła się sukcesem.
 - Nie testuj endpointu aktualizacji przez wysyłanie przypadkowych lub testowych plików firmware.
+- Nie uruchamiaj równolegle kilku zadań OTA na tym samym urządzeniu.
 
-## 4. Adres urządzenia i zmienne workflow
+## 4. Dynamiczny adres IP RTK przez MQTT
 
-Workflow RTK korzysta z konfiguracji repozytorium:
+Workflow repozytorium `Krisgk86/RTK` nie używa już stałego adresu IP ani nazwy mDNS. Przed aktualizacją odczytuje retained MQTT topics:
 
-- `RTK_OTA_URL` — pełny adres endpointu aktualizacji, domyślnie `http://rtk-kosiarka.local/update`.
-- `RTK_STATUS_URL` — endpoint kontroli odpowiedzi urządzenia po restarcie, domyślnie `http://rtk-kosiarka.local/api/status`.
+- `rtk-kosiarka/availability` — musi mieć wartość `online`;
+- `rtk-kosiarka/wifi_ip` — aktualny adres IP urządzenia, publikowany przez firmware co sekundę.
 
-Są to **Actions Variables**, a nie sekrety, jeśli zawierają wyłącznie adresy URL. Ustawiaj je w ustawieniach repozytorium: **Settings → Secrets and variables → Actions → Variables**.
+Następnie:
+1. sprawdza HTTP `GET http://IP/api/status`;
+2. wysyła firmware na `POST http://IP/update`;
+3. czeka na MQTT `offline`, a następnie `online` po restarcie;
+4. ponownie odczytuje `rtk-kosiarka/wifi_ip`;
+5. sprawdza HTTP `GET http://NOWE_IP/api/status`.
 
-Nie zakładaj, że domyślny adres jest poprawny dla każdego urządzenia lub sieci. Przed wdrożeniem sprawdź konfigurację projektu.
+OTA kończy się sukcesem dopiero po potwierdzeniu powrotu urządzenia przez MQTT i HTTP. Zmiana adresu IP po restarcie jest obsługiwana.
+
+### Wymagane GitHub Actions Secrets w prywatnym repozytorium RTK
+
+Ustaw w `Krisgk86/RTK` → **Settings → Secrets and variables → Actions → New repository secret**:
+
+- `RTK_MQTT_HOST` — adres hosta brokera MQTT osiągalny z kontenera runnera HA;
+- `RTK_MQTT_PORT` — port brokera, zwykle `1883`;
+- `RTK_MQTT_USERNAME` — użytkownik MQTT;
+- `RTK_MQTT_PASSWORD` — hasło MQTT.
+
+Wartości nie mogą być wpisane do workflow, kodu ani logów. Runner ma `host_network: true`, więc może korzystać z sieci hosta HA, o ile broker i firewall pozwalają na połączenie.
+
+### Wymaganie dla dodatku Home Assistant
+
+Wersja dodatku **Robomower GitHub Runner 1.1.2** zawiera `python3`, wymagany przez skrypt MQTT/OTA. Po aktualizacji repozytorium dodatków odśwież listę wersji i zaktualizuj dodatek. Runner powinien po aktualizacji nadal działać pod tą samą nazwą i labelami.
+
+Skrypt wdrożeniowy znajduje się w prywatnym repo RTK: `.github/scripts/rtk_ota_mqtt.py`. Używa wyłącznie biblioteki standardowej Pythona i nie wypisuje danych logowania.
 
 ## 5. Sekrety i dane dostępowe
 
@@ -79,7 +102,6 @@ Nie zakładaj, że domyślny adres jest poprawny dla każdego urządzenia lub si
 - Nie usuwaj starego runnera repozytoryjnego, dopóki właściciel nie potwierdzi, że nie jest już potrzebny.
 - Nie zmieniaj dodatku HA ani jego katalogu danych jako sposobu na „naprawę” workflow, jeśli runner jest online.
 - Nie zakładaj, że runner ma dostęp do wszystkich sieci/VLAN lub hostów — dostępność sprawdź bezpiecznym testem odczytu.
-- Nie uruchamiaj równolegle kilku zadań OTA na tym samym urządzeniu.
 - Nie przenoś kompilacji na self-hosted bez uzasadnienia; oszczędzaj zasoby Home Assistant.
 
 ## 7. Diagnostyka
