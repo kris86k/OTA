@@ -1,0 +1,21 @@
+name: Robomower GitHub Runner
+version: "1.1.0"
+slug: robomower_github_runner
+description: Organization-level self-hosted GitHub Actions runner for controlled OTA deployment.
+url: https://github.com/Krisgk86/RobomowerRTK
+arch:
+  - amd64
+startup: services
+boot: auto
+init: false
+host_network: true
+options:
+  repository_url: "https://github.com/Krisgk86"
+  runner_name: "haos-robomower"
+  runner_labels: "ha-ota"
+  registration_token: ""
+schema:
+  repository_url: str
+  runner_name: str
+  runner_labels: str
+  registration_token: str
