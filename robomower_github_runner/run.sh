@@ -5,6 +5,7 @@ CONFIG_PATH=/data
 RUNNER_DIR="${CONFIG_PATH}/actions-runner-org"
 OPTIONS=/data/options.json
 RUNNER_USER=gha-runner
+HA_ESPHOME_DIR=/config/esphome
 
 if [[ ! -f "$OPTIONS" ]]; then
   echo "Brak /data/options.json"
@@ -43,6 +44,16 @@ if ! id "$RUNNER_USER" >/dev/null 2>&1; then
   useradd --system --home-dir "$RUNNER_DIR" --no-create-home --shell /usr/sbin/nologin "$RUNNER_USER"
 fi
 chown -R "$RUNNER_USER":"$RUNNER_USER" "$RUNNER_DIR"
+
+# Grant write access only to the ESPHome configuration tree. ACLs preserve
+# existing ownership and permissions for Home Assistant and other add-ons.
+if [[ -d "$HA_ESPHOME_DIR" ]]; then
+  setfacl -R -m "u:${RUNNER_USER}:rwX" "$HA_ESPHOME_DIR"
+  find "$HA_ESPHOME_DIR" -type d -exec setfacl -m "d:u:${RUNNER_USER}:rwX" {} +
+  echo "Przyznano użytkownikowi ${RUNNER_USER} zapis do ${HA_ESPHOME_DIR} (ACL)."
+else
+  echo "Uwaga: katalog ${HA_ESPHOME_DIR} jeszcze nie istnieje; synchronizator sprawdzi go przy uruchomieniu."
+fi
 
 if [[ ! -f "$RUNNER_DIR/.runner" ]]; then
   if [[ -z "$REGISTRATION_TOKEN" || "$REGISTRATION_TOKEN" == "null" ]]; then
