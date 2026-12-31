@@ -16,6 +16,9 @@ REPOSITORY_URL="$(jq -r '.repository_url' "$OPTIONS")"
 RUNNER_NAME="$(jq -r '.runner_name' "$OPTIONS")"
 RUNNER_LABELS="$(jq -r '.runner_labels' "$OPTIONS")"
 REGISTRATION_TOKEN="$(jq -r '.registration_token' "$OPTIONS")"
+# Read only the required add-on option while privileged. Pass its value to
+# the unprivileged runner process; never grant the runner access to /data.
+SYNC_REPOSITORIES="$(jq -r '.sync_repositories // ""' "$OPTIONS")"
 
 if [[ -z "$REPOSITORY_URL" || "$REPOSITORY_URL" == "null" ]]; then
   echo "Ustaw URL organizacji w konfiguracji dodatku."
@@ -76,4 +79,4 @@ fi
 
 echo "Runner organizacyjny aktywny: $RUNNER_NAME"
 cd "$RUNNER_DIR"
-exec runuser -u "$RUNNER_USER" -- env HOME="$RUNNER_DIR" ./run.sh
+exec runuser -u "$RUNNER_USER" -- env HOME="$RUNNER_DIR" SYNC_REPOSITORIES="$SYNC_REPOSITORIES" ./run.sh
