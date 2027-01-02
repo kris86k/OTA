@@ -125,11 +125,42 @@ OTA:
 - ROBOMOWER_ENCRYPTION_KEY.
 
 HA sync:
-- GH_SYNC_TOKEN – opcjonalny token do klonowania prywatnych repozytoriów; jeśli go brak, workflow używa github.token, który musi mieć wystarczające uprawnienia;
-- SYNC_REPOSITORIES – przekazywane przez konfigurację dodatku runnera;
-- dostęp runnera do /config/esphome.
 
-Runner dla OTA i HA sync musi być online, mieć etykiety self-hosted, linux, x64, ha-ota, dostęp do HA oraz do adresu urządzenia. Build może wykonać się na GitHub-hosted runnerze, ale OTA/sync zatrzymają się, jeśli self-hosted runner będzie offline.
+**Token GitHub do pobierania prywatnych repozytoriów**
+- Nazwa sekretu: `GH_SYNC_TOKEN`.
+- Miejsce ustawienia: repozytorium synchronizatora → **Settings → Secrets and variables → Actions → New repository secret**.
+- Wartość: GitHub Personal Access Token (PAT) z dostępem **Contents: Read-only** do każdego prywatnego repozytorium, które synchronizator ma klonować. Dla klasycznego PAT potrzebny jest zakres `repo` (dostęp do prywatnych repozytoriów).
+- Sekret zapisuje się w repozytorium, w którym działa workflow synchronizacji, a nie w repozytorium ESPHome, które jest kopiowane.
+- Workflow odczytuje go jako `secrets.GH_SYNC_TOKEN`. Jeśli sekretu nie ma, używa `github.token`; token wbudowany zadziała tylko wtedy, gdy ma uprawnienia do odczytu wskazanych repozytoriów.
+- Nie wpisuj tokenu do YAML, `sync-repos.json`, `secrets.yaml`, README ani logów. Nie umieszczaj go w adresie Git.
+
+**Lista repozytoriów przekazywana przez dodatek runnera**
+- W konfiguracji dodatku **Robomower GitHub Runner** ustaw `sync_repositories` (w zmiennych środowiskowych workflow jest widoczne jako `SYNC_REPOSITORIES`).
+- Wartością jest lista nazw `name` z manifestu `sync-repos.json`, oddzielonych przecinkami, np. `RobomowerRTK,Koniowo,NowyProjekt`.
+- Każda nazwa musi mieć odpowiadający jej obiekt w `repositories` w `sync-repos.json`. Nazwa musi być identyczna, z zachowaniem wielkości liter.
+- Po zmianie opcji dodatku zapisz konfigurację i uruchom ponownie dodatek/runner, aby nowe ustawienie zostało przekazane do procesu.
+
+**Dodawanie kolejnego repozytorium**
+1. W `sync-repos.json` repozytorium synchronizatora dodaj obiekt do tablicy `repositories`, np.:
+   ```json
+   {
+     "name": "NowyProjekt",
+     "repository": "Krisgk86/NowyProjekt",
+     "branch": "main",
+     "source": ".",
+     "destination": "/config/esphome",
+     "files": [
+       "nowyprojekt.yaml",
+       "include/config.h"
+     ]
+   }
+   ```
+2. W dodatku Robomower GitHub Runner dopisz `NowyProjekt` do `sync_repositories`, np. `RobomowerRTK,Koniowo,NowyProjekt`.
+3. Upewnij się, że PAT `GH_SYNC_TOKEN` ma dostęp do tego repozytorium, jeśli jest prywatne.
+4. Zapisz i wypchnij zmianę manifestu na branch, z którego działa synchronizator. Push do `main` automatycznie uruchomi workflow synchronizacji.
+5. W Actions sprawdź krok `Clone and sync allow-listed files` oraz potwierdź docelową ścieżkę plików w `/config/esphome`.
+
+Runner dla OTA i HA sync musi być online, mieć etykiety `self-hosted, linux, x64, ha-ota`, dostęp do HA oraz do adresu urządzenia. Build może wykonać się na GitHub-hosted runnerze, ale OTA/sync zatrzymają się, jeśli self-hosted runner będzie offline.
 
 ## 7. Jak zweryfikować wdrożenie
 
