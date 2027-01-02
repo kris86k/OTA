@@ -36,6 +36,10 @@ W konfiguracji dodatku ustaw `sync_repositories` na `RobomowerRTK`. Nazwa musi o
 
 Jeśli pojawi się błąd braku prawa zapisu, nie zmieniaj uprawnień całego katalogu konfiguracji na publiczne. Należy poprawić sposób udostępnienia katalogu lub uprawnienia procesu runnera.
 
+## 3. Kompletna procedura build → OTA → YAML w HA
+
+Szczegółowa instrukcja do wykorzystania w innych repozytoriach ESPHome znajduje się w pliku [`ESPHome_BUILD_OTA_HA_SYNC.md`](ESPHome_BUILD_OTA_HA_SYNC.md). Opisuje osobno kompilację, pobieranie artefaktu, automatyczne OTA oraz synchronizację YAML/include do `/config/esphome`.
+
 ## 3. OTA firmware
 
 W repozytorium `Krisgk86/RTK` workflow kompilacji i OTA jest odpowiedzialny za wdrożenie firmware. Zachowaj uzgodnioną automatyzację: OTA ma następować po udanej kompilacji zgodnie z aktualnym workflow projektu. Nie dodawaj ręcznej bramki `deploy_ota: true` ani nie zmieniaj wdrożenia na ręczne.
